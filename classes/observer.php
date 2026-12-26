@@ -49,6 +49,15 @@ class observer {
     }
 
     /**
+     * Observer for category updates (including moving a subcategory to another parent).
+     *
+     * @param \core\event\course_category_updated $event
+     */
+    public static function course_category_updated(\core\event\course_category_updated $event) {
+        \local_h5pthemer\util::purge_resolved_config_cache();
+    }
+
+    /**
      * Observer for course updates (including category moves).
      *
      * @param \core\event\course_updated $event

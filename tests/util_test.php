@@ -453,4 +453,50 @@ final class util_test extends advanced_testcase {
         $config2 = util::get_resolved_config_for_course($course->id);
         $this->assertEquals('dark', $config2['theme']);
     }
+
+    /**
+     * Test that moving a subcategory to another parent category purges resolved_config cache.
+     */
+    public function test_course_category_moved_purges_cache(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $cache = \cache::make('local_h5pthemer', 'resolved_config');
+        $generator = $this->getDataGenerator();
+
+        $parent1 = $generator->create_category();
+        $parent2 = $generator->create_category();
+        $subcat = $generator->create_category(['parent' => $parent1->id]);
+        $course = $generator->create_course(['category' => $subcat->id]);
+
+        $DB->insert_record('local_h5pthemer_category', [
+            'categoryid' => $parent1->id,
+            'config' => json_encode(['theme' => 'mint']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        $DB->insert_record('local_h5pthemer_category', [
+            'categoryid' => $parent2->id,
+            'config' => json_encode(['theme' => 'sunset']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        // Initial resolution should inherit from parent1 and populate cache.
+        $config1 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('mint', $config1['theme']);
+        $this->assertNotFalse($cache->get((string)$course->id));
+
+        // Move subcategory under parent2.
+        $subcatobj = \core_course_category::get($subcat->id);
+        $subcatobj->change_parent($parent2->id);
+
+        // Cache must have been purged by the course_category_updated observer.
+        $this->assertFalse($cache->get((string)$course->id));
+
+        // Subsequent resolution must reflect parent2's theme.
+        $config2 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('sunset', $config2['theme']);
+    }
 }

@@ -34,6 +34,10 @@ $observers = [
         'callback'    => 'local_h5pthemer\observer::course_category_deleted',
     ],
     [
+        'eventname'   => '\core\event\course_category_updated',
+        'callback'    => 'local_h5pthemer\observer::course_category_updated',
+    ],
+    [
         'eventname'   => '\core\event\course_updated',
         'callback'    => 'local_h5pthemer\observer::course_updated',
     ],
