@@ -418,5 +418,85 @@ final class util_test extends advanced_testcase {
         $this->assertNotFalse($cache->get((string)$course->id));
         util::purge_resolved_config_cache();
         $this->assertFalse($cache->get((string)$course->id));
+
+        // 6. Test callback-safe wrapper purges all entries.
+        util::get_resolved_config_for_course($course->id);
+        $this->assertNotFalse($cache->get((string)$course->id));
+        util::purge_all_resolved_config_cache();
+        $this->assertFalse($cache->get((string)$course->id));
+    }
+
+    /**
+     * Test that updating global plugin config via config log purges resolved_config cache.
+     */
+    public function test_config_log_created_purges_cache(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $cache = \cache::make('local_h5pthemer', 'resolved_config');
+        $course = $this->getDataGenerator()->create_course();
+
+        set_config('css_variables', json_encode(['theme' => 'daylight']), 'local_h5pthemer');
+        $config1 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('daylight', $config1['theme']);
+        $this->assertNotFalse($cache->get((string)$course->id));
+
+        // Changing another plugin's config should NOT purge our cache.
+        add_to_config_log('some_setting', 'old', 'new', 'local_other');
+        $this->assertNotFalse($cache->get((string)$course->id));
+
+        // Changing local_h5pthemer config MUST purge our cache.
+        set_config('css_variables', json_encode(['theme' => 'dark']), 'local_h5pthemer');
+        add_to_config_log('css_variables', '{"theme":"daylight"}', '{"theme":"dark"}', 'local_h5pthemer');
+        $this->assertFalse($cache->get((string)$course->id));
+
+        $config2 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('dark', $config2['theme']);
+    }
+
+    /**
+     * Test that moving a subcategory to another parent category purges resolved_config cache.
+     */
+    public function test_course_category_moved_purges_cache(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $cache = \cache::make('local_h5pthemer', 'resolved_config');
+        $generator = $this->getDataGenerator();
+
+        $parent1 = $generator->create_category();
+        $parent2 = $generator->create_category();
+        $subcat = $generator->create_category(['parent' => $parent1->id]);
+        $course = $generator->create_course(['category' => $subcat->id]);
+
+        $DB->insert_record('local_h5pthemer_category', [
+            'categoryid' => $parent1->id,
+            'config' => json_encode(['theme' => 'mint']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        $DB->insert_record('local_h5pthemer_category', [
+            'categoryid' => $parent2->id,
+            'config' => json_encode(['theme' => 'sunset']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        // Initial resolution should inherit from parent1 and populate cache.
+        $config1 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('mint', $config1['theme']);
+        $this->assertNotFalse($cache->get((string)$course->id));
+
+        // Move subcategory under parent2.
+        $subcatobj = \core_course_category::get($subcat->id);
+        $subcatobj->change_parent($parent2->id);
+
+        // Cache must have been purged by the course_category_updated observer.
+        $this->assertFalse($cache->get((string)$course->id));
+
+        // Subsequent resolution must reflect parent2's theme.
+        $config2 = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('sunset', $config2['theme']);
     }
 }

@@ -425,6 +425,18 @@ class util {
     }
 
     /**
+     * Callback-safe wrapper to purge the entire resolved config cache.
+     *
+     * Intended for use with admin_setting::set_updatedcallback(), which passes
+     * the setting's full name string as the first argument.
+     *
+     * @return void
+     */
+    public static function purge_all_resolved_config_cache(): void {
+        self::purge_resolved_config_cache();
+    }
+
+    /**
      * Retrieves the resolved configuration for a specific course context.
      * Merges global, category, and course configurations top-down.
      *
