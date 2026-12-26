@@ -499,4 +499,82 @@ final class util_test extends advanced_testcase {
         $config2 = util::get_resolved_config_for_course($course->id);
         $this->assertEquals('sunset', $config2['theme']);
     }
+
+    /**
+     * Test that reset_inheritance preserves admin-only custom_css for non-admins
+     * and deletes it for admins.
+     */
+    public function test_reset_inheritance_protects_custom_css(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $generator = $this->getDataGenerator();
+        $cat = $generator->create_category();
+        $course = $generator->create_course(['category' => $cat->id]);
+        $teacher = $generator->create_user();
+        $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        set_config('css_variables', json_encode(['theme' => 'daylight']), 'local_h5pthemer');
+
+        // Insert course config with both theme override and admin custom_css.
+        $DB->insert_record('local_h5pthemer_course', [
+            'courseid' => $course->id,
+            'config' => json_encode([
+                'theme' => 'sunset',
+                'density' => 'small',
+                'custom_css' => '.h5p-content { border: 1px solid red; }',
+            ]),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        // Warm cache.
+        $before = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('sunset', $before['theme']);
+        $this->assertStringContainsString('border: 1px solid red', $before['custom_css']);
+
+        // 1. Non-admin teacher resets inheritance: theme override is removed, custom_css is preserved.
+        $this->setUser($teacher);
+        util::reset_inheritance('course', $course->id);
+
+        $afterteacher = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('daylight', $afterteacher['theme']);
+        $this->assertStringContainsString('border: 1px solid red', $afterteacher['custom_css']);
+
+        // Non-admin should no longer see can_reset when only admin custom_css remains.
+        $details = util::get_inheritance_details($course->id, null);
+        $this->assertFalse($details['can_reset']);
+
+        // 2. Admin resets inheritance: both theme override and custom_css are removed.
+        $this->setAdminUser();
+        $admindetails = util::get_inheritance_details($course->id, null);
+        $this->assertTrue($admindetails['can_reset']);
+
+        util::reset_inheritance('course', $course->id);
+        $this->assertFalse($DB->record_exists('local_h5pthemer_course', ['courseid' => $course->id]));
+
+        $afteradmin = util::get_resolved_config_for_course($course->id);
+        $this->assertEquals('daylight', $afteradmin['theme']);
+        $this->assertArrayNotHasKey('custom_css', $afteradmin);
+
+        // 3. Non-admin resetting category inheritance also preserves category custom_css.
+        $DB->insert_record('local_h5pthemer_category', [
+            'categoryid' => $cat->id,
+            'config' => json_encode([
+                'theme' => 'mint',
+                'custom_css' => '.h5p-content { padding: 4px; }',
+            ]),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $this->setUser($teacher);
+        util::reset_inheritance('category', $cat->id);
+
+        $catrecord = $DB->get_record('local_h5pthemer_category', ['categoryid' => $cat->id]);
+        $this->assertNotFalse($catrecord);
+        $decodedcat = json_decode($catrecord->config, true);
+        $this->assertArrayNotHasKey('theme', $decodedcat);
+        $this->assertEquals('.h5p-content { padding: 4px; }', $decodedcat['custom_css']);
+    }
 }

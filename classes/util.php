@@ -540,6 +540,53 @@ class util {
     }
 
     /**
+     * Resets local theme overrides for a course or category while preserving
+     * admin-only custom CSS if the current user lacks site config capability.
+     *
+     * @param string $scope Either 'course' or 'category'.
+     * @param int $instanceid Course ID or Category ID.
+     * @return void
+     */
+    public static function reset_inheritance(string $scope, int $instanceid): void {
+        global $DB;
+
+        if ($scope === 'course') {
+            $table = 'local_h5pthemer_course';
+            $keyfield = 'courseid';
+            $purgecourseid = $instanceid;
+        } else if ($scope === 'category') {
+            $table = 'local_h5pthemer_category';
+            $keyfield = 'categoryid';
+            $purgecourseid = null;
+        } else {
+            throw new \coding_exception('Invalid reset scope: ' . $scope);
+        }
+
+        $isadmin = has_capability('moodle/site:config', \context_system::instance());
+        $existing = $DB->get_record($table, [$keyfield => $instanceid]);
+
+        if ($existing) {
+            $preservedcss = null;
+            if (!$isadmin && !empty($existing->config)) {
+                $oldconfig = json_decode($existing->config, true);
+                if (is_array($oldconfig) && isset($oldconfig['custom_css']) && $oldconfig['custom_css'] !== '') {
+                    $preservedcss = $oldconfig['custom_css'];
+                }
+            }
+
+            if ($preservedcss !== null) {
+                $existing->config = json_encode(['custom_css' => $preservedcss]);
+                $existing->timemodified = time();
+                $DB->update_record($table, $existing);
+            } else {
+                $DB->delete_records($table, [$keyfield => $instanceid]);
+            }
+        }
+
+        self::purge_resolved_config_cache($purgecourseid);
+    }
+
+    /**
      * Generates a lightweight hash for the active configuration.
      * This is used as a cache key by the frontend to know if settings have changed.
      *
@@ -781,8 +828,8 @@ class util {
         $reseturl = null;
         $lastindex = count($levels) - 1;
         $haslastcss = !empty($levels) && !empty($levels[$lastindex]['has_custom_css']);
-        if ($haslocaloverride || ($courseid && $haslastcss) || ($categoryid && $haslastcss)) {
-            $canreset = true;
+        $isadmin = has_capability('moodle/site:config', $syscontext);
+        if ($haslocaloverride || ($isadmin && $haslastcss && ($courseid || $categoryid))) {
             if ($courseid) {
                 $reseturl = new \moodle_url('/local/h5pthemer/course_settings.php', [
                     'id' => $courseid,
