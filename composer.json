@@ -1,0 +1,32 @@
+{
+    "name": "matheu46/moodle-local_h5pthemer",
+    "description": "Moodle local plugin for customizing visual themes, color palettes, density, and cumulative custom CSS for H5P content across site, category, and course levels.",
+    "type": "moodle-local",
+    "license": "GPL-3.0-or-later",
+    "homepage": "https://github.com/Matheu46/moodle-local_h5pthemer",
+    "keywords": [
+        "moodle",
+        "moodle-local",
+        "h5p",
+        "theme",
+        "themer",
+        "css",
+        "hvp"
+    ],
+    "authors": [
+        {
+            "name": "Matheus Mathias",
+            "homepage": "https://github.com/Matheu46"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/Matheu46/moodle-local_h5pthemer/issues",
+        "source": "https://github.com/Matheu46/moodle-local_h5pthemer"
+    },
+    "require": {
+        "composer/installers": "^1.0 || ^2.0"
+    },
+    "extra": {
+        "installer-name": "h5pthemer"
+    }
+}
