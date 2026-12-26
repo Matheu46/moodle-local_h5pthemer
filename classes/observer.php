@@ -60,10 +60,10 @@ class observer {
     /**
      * Observer for global configuration updates.
      *
-     * @param \core\event\config_updated $event
+     * @param \core\event\config_log_created $event
      */
-    public static function config_updated(\core\event\config_updated $event) {
-        if ($event->plugin === 'local_h5pthemer') {
+    public static function config_log_created(\core\event\config_log_created $event) {
+        if (($event->other['plugin'] ?? '') === 'local_h5pthemer') {
             \local_h5pthemer\util::purge_resolved_config_cache();
         }
     }

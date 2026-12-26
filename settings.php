@@ -37,14 +37,16 @@ if ($hassiteconfig) {
 
     // Provide a textarea that will be enhanced by the JS Theme Picker.
     // The web component will interact with this hidden field.
-    $settings->add(new \local_h5pthemer\admin_setting_config_json(
+    $cssvariables = new \local_h5pthemer\admin_setting_config_json(
         'local_h5pthemer/css_variables',
         get_string('themecolors', 'local_h5pthemer'),
         get_string('themecolors_desc', 'local_h5pthemer'),
         $defaultconfig,
         \local_h5pthemer\admin_setting_config_json::TYPE_THEME,
         true
-    ));
+    );
+    $cssvariables->set_updatedcallback([\local_h5pthemer\util::class, 'purge_all_resolved_config_cache']);
+    $settings->add($cssvariables);
 
     $settings->add(new \local_h5pthemer\admin_setting_config_json(
         'local_h5pthemer/presets_json',
@@ -54,11 +56,13 @@ if ($hassiteconfig) {
         \local_h5pthemer\admin_setting_config_json::TYPE_PRESETS
     ));
 
-    $settings->add(new admin_setting_configtextarea(
+    $customcss = new admin_setting_configtextarea(
         'local_h5pthemer/custom_css',
         get_string('custom_css', 'local_h5pthemer'),
         get_string('custom_css_desc', 'local_h5pthemer'),
         '',
         PARAM_RAW
-    ));
+    );
+    $customcss->set_updatedcallback([\local_h5pthemer\util::class, 'purge_all_resolved_config_cache']);
+    $settings->add($customcss);
 }
