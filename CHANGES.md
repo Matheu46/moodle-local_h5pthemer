@@ -2,6 +2,17 @@
 
 All notable changes to the **H5P Themer** (`local_h5pthemer`) plugin will be documented in this file.
 
+## [v0.6.2] - 2026-12-26
+
+### Fixed
+- **Global Settings Cache Invalidation**: Replaced the non-existent `\core\event\config_updated` event observer with `\core\event\config_log_created` (checking `$event->other['plugin'] === 'local_h5pthemer'`) and registered `set_updatedcallback()` on `css_variables` and `custom_css` (`util::purge_all_resolved_config_cache()`). Changes to global theme or CSS settings now purge the `resolved_config` cache immediately without requiring a manual cache purge or course update.
+- **Category Move Cache Invalidation**: Added an event observer for `\core\event\course_category_updated` so moving a subcategory to another parent invalidates the `resolved_config` cache and immediately reflects the new inheritance hierarchy.
+- **Admin `custom_css` Protection on Reset**: Introduced `util::reset_inheritance()` for both course and category settings so resetting inheritance removes only local theme/density/color overrides and preserves admin-only `custom_css` when the user lacks `moodle/site:config`. Also updated `util::get_inheritance_details()` so `can_reset` is only enabled when a local theme override exists or an admin can clear local `custom_css`.
+
+### Added
+- **Composer Support**: Added `composer.json` (`matheu46/moodle-local_h5pthemer`, type `moodle-local`) with `composer/installers` configuration for installing the plugin via Composer.
+- **Regression Tests**: Expanded `tests/util_test.php` with unit tests covering `purge_all_resolved_config_cache()`, cache invalidation via `\core\event\config_log_created`, moving a subcategory between parent categories, and `custom_css` protection during `reset_inheritance()`.
+
 ## [v0.6.1] - 2026-10-01
 
 ### Fixed
