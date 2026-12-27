@@ -288,6 +288,53 @@ final class util_test extends advanced_testcase {
     }
 
     /**
+     * Test should_load_themer respects the loading_scope setting when restricted to H5P pages only.
+     */
+    public function test_should_load_themer_h5p_only_scope(): void {
+        $this->resetAfterTest();
+
+        set_config('loading_scope', util::SCOPE_H5P_ONLY, 'local_h5pthemer');
+
+        // Dedicated H5P pages: should load.
+        $allowedpages = [
+            ['/mod/h5pactivity/view.php', 'mod-h5pactivity-view', 'incourse'],
+            ['/mod/hvp/view.php', 'mod-hvp-view', 'incourse'],
+            ['/h5p/embed.php', 'h5p-embed', 'embedded'],
+            ['/contentbank/view.php', 'contentbank-view', 'incourse'],
+        ];
+        foreach ($allowedpages as [$url, $pagetype, $layout]) {
+            $page = new \moodle_page();
+            $page->set_url(new \moodle_url($url));
+            $page->set_pagetype($pagetype);
+            $page->set_pagelayout($layout);
+            $this->assertTrue(util::should_load_themer($page), "Expected to load on {$pagetype}");
+        }
+
+        // Non-H5P pages: should NOT load in h5p_only mode.
+        $blockedpages = [
+            ['/course/view.php', 'course-view', 'course'],
+            ['/mod/forum/discuss.php', 'mod-forum-discuss', 'incourse'],
+            ['/mod/quiz/attempt.php', 'mod-quiz-attempt', 'incourse'],
+            ['/admin/settings.php', 'admin-settings', 'admin'],
+        ];
+        foreach ($blockedpages as [$url, $pagetype, $layout]) {
+            $page = new \moodle_page();
+            $page->set_url(new \moodle_url($url));
+            $page->set_pagetype($pagetype);
+            $page->set_pagelayout($layout);
+            $this->assertFalse(util::should_load_themer($page), "Expected NOT to load on {$pagetype}");
+        }
+
+        // Switching back to SCOPE_ALL restores loading on course/forum pages.
+        set_config('loading_scope', util::SCOPE_ALL, 'local_h5pthemer');
+        $forumpage = new \moodle_page();
+        $forumpage->set_url(new \moodle_url('/mod/forum/discuss.php'));
+        $forumpage->set_pagetype('mod-forum-discuss');
+        $forumpage->set_pagelayout('incourse');
+        $this->assertTrue(util::should_load_themer($forumpage));
+    }
+
+    /**
      * Test get_inheritance_details when inheriting from site global.
      */
     public function test_get_inheritance_details_hierarchy(): void {

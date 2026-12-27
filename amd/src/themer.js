@@ -22,6 +22,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 define(['jquery', 'core/ajax'], function($, ajax) {
+    const H5P_IFRAME_SELECTOR = 'iframe.h5p-iframe, iframe.h5p-player';
     const VALID_DENSITY_CLASSES = ['h5p-large', 'h5p-medium', 'h5p-small'];
     const CSS_VAR_REGEX = /^--h5p-theme-[a-z0-9-]+$/i;
     const DANGEROUS_CSS_REGEX = /[;{}<>"\x27\\]|(javascript|expression|url|@import|behavior|eval)/i;
@@ -175,9 +176,9 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                         }
 
                         // Look for nested iframes (e.g. core_h5p often nests h5p-iframe inside h5p-player)
-                        var innerIframes = doc.querySelectorAll('iframe.h5p-iframe, iframe.h5p-player');
+                        var innerIframes = doc.querySelectorAll(H5P_IFRAME_SELECTOR);
                         for (var i = 0; i < innerIframes.length; i++) {
-                            setupPolling(innerIframes[i]);
+                            handleIframe(innerIframes[i]);
                         }
 
                         // Apply Density
@@ -218,37 +219,101 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                 }
 
                 /**
+                 * Clears active polling timers for an iframe.
+                 *
+                 * @param {HTMLIFrameElement} iframe The iframe element
+                 */
+                function stopPolling(iframe) {
+                    if (iframe.h5pThemerInterval) {
+                        clearInterval(iframe.h5pThemerInterval);
+                        iframe.h5pThemerInterval = null;
+                    }
+                    if (iframe.h5pThemerTimeout) {
+                        clearTimeout(iframe.h5pThemerTimeout);
+                        iframe.h5pThemerTimeout = null;
+                    }
+                }
+
+                /**
+                 * Ensures a load listener is attached once to re-apply theming if the iframe reloads.
+                 *
+                 * @param {HTMLIFrameElement} iframe The iframe element
+                 */
+                function bindLoadListener(iframe) {
+                    if (iframe.h5pThemerLoadBound) {
+                        return;
+                    }
+                    iframe.h5pThemerLoadBound = true;
+                    iframe.addEventListener('load', function() {
+                        iframe.h5pThemerDone = false;
+                        if (processIframe(iframe)) {
+                            iframe.h5pThemerDone = true;
+                            stopPolling(iframe);
+                        } else {
+                            setupPolling(iframe);
+                        }
+                    });
+                }
+
+                /**
                  * Sets up polling to check if an iframe is ready and process it.
                  *
                  * @param {HTMLIFrameElement} iframe The iframe element to poll
                  */
                 function setupPolling(iframe) {
-                    if (iframe.h5pThemerInterval) {
-                        return; // Already polling this iframe
+                    if (iframe.h5pThemerDone || iframe.h5pThemerInterval) {
+                        return; // Already processed or polling this iframe
                     }
 
                     // Poll the iframe during its load
                     iframe.h5pThemerInterval = setInterval(function() {
-                        var isFullyApplied = processIframe(iframe);
-                        if (isFullyApplied) {
-                            clearInterval(iframe.h5pThemerInterval);
+                        if (processIframe(iframe)) {
+                            iframe.h5pThemerDone = true;
+                            stopPolling(iframe);
                         }
                     }, 250);
 
                     // Failsafe: stop polling after 15 seconds to save CPU
-                    setTimeout(function() {
-                        clearInterval(iframe.h5pThemerInterval);
+                    iframe.h5pThemerTimeout = setTimeout(function() {
+                        stopPolling(iframe);
                     }, 15000);
 
-                    $(iframe).on('load', function() {
-                        processIframe(iframe);
-                    });
+                    bindLoadListener(iframe);
+                }
+
+                /**
+                 * Processes an iframe immediately or starts polling if not yet ready.
+                 *
+                 * @param {HTMLIFrameElement} iframe The iframe element
+                 */
+                function handleIframe(iframe) {
+                    if (iframe.h5pThemerDone) {
+                        return;
+                    }
+                    if (processIframe(iframe)) {
+                        iframe.h5pThemerDone = true;
+                        stopPolling(iframe);
+                        bindLoadListener(iframe);
+                        return;
+                    }
+                    setupPolling(iframe);
                 }
 
                 var processAllIframes = function() {
-                    var iframes = $('iframe.h5p-iframe, iframe.h5p-player');
+                    var iframes = document.querySelectorAll(H5P_IFRAME_SELECTOR);
                     if (iframes.length === 0) {
                         return; // No iframes found yet.
+                    }
+
+                    var pendingIframes = [];
+                    for (var i = 0; i < iframes.length; i++) {
+                        if (!iframes[i].h5pThemerDone) {
+                            pendingIframes.push(iframes[i]);
+                        }
+                    }
+
+                    if (pendingIframes.length === 0) {
+                        return;
                     }
 
                     if (!config) {
@@ -279,22 +344,31 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                         }
 
                         fetchingPromise.done(function() {
-                            iframes.each(function() {
-                                setupPolling(this);
-                                processIframe(this);
-                            });
+                            for (var j = 0; j < pendingIframes.length; j++) {
+                                handleIframe(pendingIframes[j]);
+                            }
                         });
                         return;
                     }
 
                     // Config is already loaded, process normally.
-                    iframes.each(function() {
-                        setupPolling(this);
-                        processIframe(this);
-                    });
+                    for (var k = 0; k < pendingIframes.length; k++) {
+                        handleIframe(pendingIframes[k]);
+                    }
                 };
 
                 processAllIframes();
+
+                var scheduledCheck = null;
+                var scheduleProcessAllIframes = function() {
+                    if (scheduledCheck !== null) {
+                        return;
+                    }
+                    scheduledCheck = window.requestAnimationFrame(function() {
+                        scheduledCheck = null;
+                        processAllIframes();
+                    });
+                };
 
                 // Watch for dynamically added iframes using optimized native DOM traversal
                 var observer = new MutationObserver(function(mutations) {
@@ -306,13 +380,13 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                             if (node.nodeType !== 1) {
                                 continue;
                             }
-                            var isIframe = node.tagName === 'IFRAME';
-                            var hasClass = node.classList.contains('h5p-iframe') || node.classList.contains('h5p-player');
-                            if (isIframe && hasClass) {
+                            if (node.tagName === 'IFRAME' &&
+                                (node.classList.contains('h5p-iframe') || node.classList.contains('h5p-player'))) {
                                 hasNewIframe = true;
                                 break;
                             }
-                            if (node.querySelectorAll && node.querySelectorAll('iframe.h5p-iframe, iframe.h5p-player').length > 0) {
+                            if (node.childElementCount > 0 && node.querySelector &&
+                                node.querySelector(H5P_IFRAME_SELECTOR) !== null) {
                                 hasNewIframe = true;
                                 break;
                             }
@@ -323,7 +397,7 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                     }
 
                     if (hasNewIframe) {
-                        processAllIframes();
+                        scheduleProcessAllIframes();
                     }
                 });
                 observer.observe(document.body, {childList: true, subtree: true});

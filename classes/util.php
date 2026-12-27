@@ -29,6 +29,12 @@ class util {
     /** @var array Allowed density options. */
     public const ALLOWED_DENSITIES = ['large', 'medium', 'small'];
 
+    /** @var string Load themer on all eligible content pages (default). */
+    public const SCOPE_ALL = 'all';
+
+    /** @var string Load themer only on dedicated H5P pages. */
+    public const SCOPE_H5P_ONLY = 'h5p_only';
+
     /** @var array Standard CSS color names allowed. */
     public const ALLOWED_NAMED_COLORS = [
         'transparent', 'currentcolor', 'inherit', 'initial', 'unset',
@@ -382,6 +388,27 @@ class util {
 
         // Check pagetype. Generating/checking the full URL can trigger heavy initializations.
         $pagetype = $page->pagetype;
+
+        // If restricted to dedicated H5P pages, only load on matching page types.
+        $scope = get_config('local_h5pthemer', 'loading_scope');
+        if ($scope === self::SCOPE_H5P_ONLY) {
+            if (empty($pagetype)) {
+                return false;
+            }
+            $allowedprefixes = [
+                'mod-h5pactivity-',
+                'mod-hvp-',
+                'h5p-embed',
+                'contentbank-',
+            ];
+            foreach ($allowedprefixes as $prefix) {
+                if (strpos($pagetype, $prefix) === 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         if (!empty($pagetype)) {
             $excludedprefixes = [
                 'admin-',

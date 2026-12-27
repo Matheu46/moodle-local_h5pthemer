@@ -544,8 +544,8 @@ define([
 
                 var actionsDiv = $('<div class="btn-group btn-group-sm"></div>');
 
-                var editBtn = $('<button type="button" class="btn btn-outline-secondary">' +
-                    uiTranslations.edit + '</button>');
+                var editBtn = $('<button type="button" class="btn btn-outline-secondary"></button>')
+                    .text(uiTranslations.edit);
                 editBtn.on('click', function(e) {
                     e.preventDefault();
 
@@ -574,8 +574,8 @@ define([
                     presetUI.removeClass('d-none').addClass('d-flex');
                 });
 
-                var exportBtn = $('<button type="button" class="btn btn-outline-secondary">' +
-                    uiTranslations.export + '</button>');
+                var exportBtn = $('<button type="button" class="btn btn-outline-secondary"></button>')
+                    .text(uiTranslations.export);
                 exportBtn.on('click', function(e) {
                     e.preventDefault();
                     var blob = new Blob([JSON.stringify(preset, null, 2)], {type: "application/json"});
@@ -589,8 +589,8 @@ define([
                     URL.revokeObjectURL(url);
                 });
 
-                var delBtn = $('<button type="button" class="btn btn-outline-danger">' +
-                    uiTranslations.delete + '</button>');
+                var delBtn = $('<button type="button" class="btn btn-outline-danger"></button>')
+                    .text(uiTranslations.delete);
                 delBtn.on('click', function(e) {
                     e.preventDefault();
                     var confirmMsg = uiTranslations.confirm_delete_preset.replace('{$a}', preset.name || preset.id);
