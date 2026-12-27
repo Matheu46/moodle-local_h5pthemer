@@ -2,6 +2,19 @@
 
 All notable changes to the **H5P Themer** (`local_h5pthemer`) plugin will be documented in this file.
 
+## [v0.7.0] - 2026-12-27
+
+### Added
+- **Configurable Loading Scope (`loading_scope`)**: Added a global admin setting allowing administrators to choose between loading the themer on all eligible content pages (`all`, default — supports embedded H5P in forums, pages, books, etc.) or restricting it to dedicated H5P pages only (`h5p_only` — `mod_h5pactivity`, `mod_hvp`, `h5p/embed.php`, and Content bank) to reduce browser and server overhead.
+- **Unit Test Coverage**: Added `test_should_load_themer_h5p_only_scope()` in `tests/util_test.php` covering allowed and blocked page types across both `all` and `h5p_only` scopes.
+
+### Changed / Performance
+- **MutationObserver & Iframe Polling Optimization**: Refactored `amd/src/themer.js` to skip leaf nodes (`childElementCount > 0`), use `querySelector()` instead of `querySelectorAll().length > 0`, batch DOM mutation checks with `requestAnimationFrame`, query pending iframes via native `document.querySelectorAll`, skip already-completed iframes (`h5pThemerDone`), bind `load` listeners once per iframe, and clear failsafe `setTimeout` timers on completion.
+
+### Fixed
+- **DOM Hardening in Preset Actions**: Updated `amd/src/settings.js` so the Edit, Export, and Delete preset buttons set their labels via `.text()` instead of concatenating translation strings into raw HTML.
+- **CI Release Workflow**: Updated tag reference checking and `camp-tools` version in `.github/workflows/camp-release.yml`.
+
 ## [v0.6.2] - 2026-12-26
 
 ### Fixed
