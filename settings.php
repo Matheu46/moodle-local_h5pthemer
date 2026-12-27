@@ -65,4 +65,15 @@ if ($hassiteconfig) {
     );
     $customcss->set_updatedcallback([\local_h5pthemer\util::class, 'purge_all_resolved_config_cache']);
     $settings->add($customcss);
+
+    $settings->add(new admin_setting_configselect(
+        'local_h5pthemer/loading_scope',
+        get_string('loading_scope', 'local_h5pthemer'),
+        get_string('loading_scope_desc', 'local_h5pthemer'),
+        \local_h5pthemer\util::SCOPE_ALL,
+        [
+            \local_h5pthemer\util::SCOPE_ALL => get_string('loading_scope_all', 'local_h5pthemer'),
+            \local_h5pthemer\util::SCOPE_H5P_ONLY => get_string('loading_scope_h5p_only', 'local_h5pthemer'),
+        ]
+    ));
 }
