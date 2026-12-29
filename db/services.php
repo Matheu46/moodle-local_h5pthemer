@@ -31,6 +31,6 @@ $functions = [
         'description'   => 'Gets the H5P themer configuration.',
         'type'          => 'read',
         'ajax'          => true,
-        'loginrequired' => true,
+        'loginrequired' => false,
     ],
 ];

@@ -284,4 +284,59 @@ final class external_test extends advanced_testcase {
         $this->assertEquals('dark', $decoded['theme']);
         $this->assertEquals('large', $decoded['density']);
     }
+
+    /**
+     * Test that an anonymous (not logged in) visitor can fetch global config when forcelogin is off.
+     */
+    public function test_get_config_anonymous_global_allowed(): void {
+        global $SITE;
+
+        set_config('forcelogin', 0);
+        $globalconfig = json_encode(['theme' => 'mint', 'density' => 'large']);
+        set_config('css_variables', $globalconfig, 'local_h5pthemer');
+
+        $this->setUser(0);
+
+        $result = get_config::execute($SITE->id);
+        $result = external_api::clean_returnvalue(get_config::execute_returns(), $result);
+        $this->assertEquals($globalconfig, $result);
+    }
+
+    /**
+     * Test that an anonymous visitor is blocked from global config when forcelogin is enabled.
+     */
+    public function test_get_config_anonymous_blocked_when_forcelogin(): void {
+        global $SITE;
+
+        set_config('forcelogin', 1);
+        $this->setUser(0);
+
+        $this->expectException(\require_login_exception::class);
+        get_config::execute($SITE->id);
+    }
+
+    /**
+     * Test that an anonymous visitor cannot access a specific course config.
+     */
+    public function test_get_config_anonymous_blocked_for_course(): void {
+        set_config('forcelogin', 0);
+        $course = $this->getDataGenerator()->create_course();
+
+        $this->setUser(0);
+
+        $this->expectException(\require_login_exception::class);
+        get_config::execute($course->id);
+    }
+
+    /**
+     * Test that an anonymous visitor cannot enumerate non-existent course IDs.
+     */
+    public function test_get_config_anonymous_blocked_for_nonexistent_course(): void {
+        set_config('forcelogin', 0);
+
+        $this->setUser(0);
+
+        $this->expectException(\require_login_exception::class);
+        get_config::execute(99999999);
+    }
 }

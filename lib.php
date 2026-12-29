@@ -36,12 +36,13 @@ function local_h5pthemer_extend_navigation(navigation_node $navigation) {
         return;
     }
 
-    $courseid = (!empty($COURSE->id)) ? $COURSE->id : SITEID;
+    $courseid = (!empty($COURSE->id)) ? (int)$COURSE->id : (int)SITEID;
     $cachekey = \local_h5pthemer\util::get_config_hash_for_course($courseid);
+    $isloggedin = isloggedin();
 
     // We load the themer AMD module which will look for H5P iframes.
     // We pass a lightweight cache key to enable sessionStorage.
-    $PAGE->requires->js_call_amd('local_h5pthemer/themer', 'init', [$courseid, $cachekey]);
+    $PAGE->requires->js_call_amd('local_h5pthemer/themer', 'init', [$courseid, $cachekey, $isloggedin]);
 }
 
 /**

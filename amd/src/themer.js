@@ -61,7 +61,8 @@ define(['jquery', 'core/ajax'], function($, ajax) {
     }
 
     return {
-        init: function(courseId, cacheKey) {
+        init: function(courseId, cacheKey, isLoggedIn) {
+            var loginRequired = (typeof isLoggedIn === 'boolean') ? isLoggedIn : true;
             $(document).ready(function() {
                 var config = null;
                 var storageKey = 'h5pthemer_' + courseId;
@@ -321,7 +322,7 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                             fetchingPromise = ajax.call([{
                                 methodname: 'local_h5pthemer_get_config',
                                 args: {courseid: courseId}
-                            }])[0].done(function(response) {
+                            }], true, loginRequired)[0].done(function(response) {
                                 try {
                                     config = typeof response === 'string' ? JSON.parse(response) : response;
 

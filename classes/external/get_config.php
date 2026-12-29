@@ -46,22 +46,31 @@ class get_config extends external_api {
      * @return string JSON encoded config
      */
     public static function execute($courseid) {
-        global $SITE, $DB;
+        global $SITE, $CFG;
         $params = self::validate_parameters(self::execute_parameters(), ['courseid' => $courseid]);
         $courseid = $params['courseid'];
 
-        if ($courseid && $courseid != $SITE->id) {
+        if (!$courseid || $courseid == $SITE->id) {
+            // Global / site frontpage request.
+            if (isloggedin()) {
+                self::validate_context(\context_system::instance());
+            } else if (!empty($CFG->forcelogin)) {
+                throw new \require_login_exception('Not logged in');
+            }
+            $courseid = $SITE->id;
+        } else {
+            // Specific course request: always require login (prevents course ID enumeration).
+            if (!isloggedin()) {
+                throw new \require_login_exception('Not logged in');
+            }
             $context = \context_course::instance($courseid, IGNORE_MISSING);
             if (!$context) {
-                // If course does not exist fallback to system context.
+                // If course does not exist fallback to system context for logged-in users.
                 $context = \context_system::instance();
-                $courseid = 0;
+                $courseid = $SITE->id;
             }
-        } else {
-            $context = \context_system::instance();
+            self::validate_context($context);
         }
-
-        self::validate_context($context);
 
         $finalconfig = \local_h5pthemer\util::get_resolved_config_for_course($courseid);
 
