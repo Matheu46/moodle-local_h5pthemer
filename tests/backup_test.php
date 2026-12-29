@@ -215,4 +215,72 @@ final class backup_test extends advanced_testcase {
         $record = $DB->get_record('local_h5pthemer_course', ['courseid' => $newcourseid]);
         $this->assertFalse($record);
     }
+
+    /**
+     * Test restoring a course with only custom_css as admin preserves custom_css
+     * without introducing a default daylight theme override.
+     */
+    public function test_backup_and_restore_custom_css_only_as_admin(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $admin = get_admin();
+
+        set_config('css_variables', json_encode(['theme' => 'mint']), 'local_h5pthemer');
+
+        $DB->insert_record('local_h5pthemer_course', (object)[
+            'courseid' => $course->id,
+            'config' => json_encode(['custom_css' => '.h5p-content { margin: 8px; }']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $newcourseid = $this->backup_and_restore_course($course, (int)$admin->id);
+
+        $record = $DB->get_record('local_h5pthemer_course', ['courseid' => $newcourseid]);
+        $this->assertNotEmpty($record);
+
+        $restoredconfig = json_decode($record->config, true);
+        $this->assertArrayNotHasKey('theme', $restoredconfig);
+        $this->assertArrayNotHasKey('density', $restoredconfig);
+        $this->assertArrayNotHasKey('colors', $restoredconfig);
+        $this->assertEquals('.h5p-content { margin: 8px; }', $restoredconfig['custom_css']);
+
+        // Effective theme must still inherit from global settings ('mint'), not 'daylight'.
+        $resolved = util::get_resolved_config_for_course($newcourseid);
+        $this->assertEquals('mint', $resolved['theme']);
+        $this->assertEquals('.h5p-content { margin: 8px; }', $resolved['custom_css']);
+    }
+
+    /**
+     * Test restoring a course with only custom_css as non-admin teacher does not create
+     * a spurious daylight theme override record.
+     */
+    public function test_backup_and_restore_custom_css_only_as_teacher(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $DB->insert_record('local_h5pthemer_course', (object)[
+            'courseid' => $course->id,
+            'config' => json_encode(['custom_css' => '.h5p-content { margin: 8px; }']),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $this->setUser($teacher);
+
+        $newcourseid = $this->backup_and_restore_course($course, (int)$teacher->id);
+
+        $record = $DB->get_record('local_h5pthemer_course', ['courseid' => $newcourseid]);
+        $this->assertFalse($record);
+    }
 }

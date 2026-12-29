@@ -71,9 +71,12 @@ class restore_local_h5pthemer_plugin extends restore_local_plugin {
                 $customcss = $data['custom_css'] ?? null;
                 unset($data['custom_css']);
 
-                // Clean and normalize theme settings (theme, density, colors).
-                $cleanedjson = \local_h5pthemer\util::clean_theme_config(json_encode($data));
-                $cleaneddata = json_decode($cleanedjson, true) ?: [];
+                // Clean and normalize theme settings only when theme data is present.
+                $cleaneddata = [];
+                if (!empty($data)) {
+                    $cleanedjson = \local_h5pthemer\util::clean_theme_config(json_encode($data));
+                    $cleaneddata = json_decode($cleanedjson, true) ?: [];
+                }
 
                 // Restore custom CSS only if the restoring user has site config privileges.
                 if (
