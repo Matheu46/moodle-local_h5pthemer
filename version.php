@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_h5pthemer';
-$plugin->release = 'v0.7.0';
-$plugin->version = 2026122700;
+$plugin->release = 'v0.7.1';
+$plugin->version = 2026122900;
 $plugin->requires = 2024100710; // Moodle 4.5 or later.
 $plugin->supported = [405, 503];
 $plugin->maturity = MATURITY_STABLE;

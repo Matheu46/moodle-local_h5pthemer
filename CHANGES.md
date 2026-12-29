@@ -2,6 +2,19 @@
 
 All notable changes to the **H5P Themer** (`local_h5pthemer`) plugin will be documented in this file.
 
+## [v0.7.1] - 2026-12-29
+
+### Fixed
+- **Backup/Restore `custom_css`-Only Override Bug**: Updated `restore_local_h5pthemer_plugin::after_restore_course()` to call `util::clean_theme_config()` only when theme/density/color keys are present after extracting `custom_css`. Courses that inherit their theme and only define `custom_css` no longer receive a spurious `daylight` override on admin restore or a spurious record on non-admin restore.
+- **Anonymous Visitor Support for Public Pages**: Updated `local_h5pthemer_get_config` (`loginrequired => false` in `db/services.php`) and `external\get_config::execute()` to allow non-logged-in visitors to fetch global theme settings when `$CFG->forcelogin` is disabled, while continuing to require login for all specific course IDs (preventing course enumeration). Updated `themer.js` to pass the login flag into `core/ajax`.
+
+### Changed / Improved
+- **Modern Hook API Migration (Moodle 4.5+)**: Migrated `themer` AMD module injection from the legacy `local_h5pthemer_extend_navigation()` callback to `\core\hook\output\before_footer_html_generation` (`db/hooks.php` and `classes/hook_callbacks.php`), ensuring page layout/type are fully initialized and covering pages without navigation trees (such as `/h5p/embed.php`).
+- **Removed jQuery from `themer.js`**: Removed the `jquery` dependency from `amd/src/themer.js`, replacing `$(document).ready()` with `DOMContentLoaded` / `document.readyState` and `.done()`/`.fail()` with native `Promise` `.then()`/`.catch()`.
+
+### Added
+- **Expanded Test Coverage**: Added unit tests covering `custom_css`-only restore (`tests/backup_test.php`), anonymous/forcelogin/anti-enumeration external API behavior (`tests/external_test.php`), and `hook_callbacks` registration, embedded H5P pages, and login state forwarding (`tests/hook_callbacks_test.php`).
+
 ## [v0.7.0] - 2026-12-27
 
 ### Added
