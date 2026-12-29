@@ -21,7 +21,7 @@
  * @copyright  2026 Matheus Mathias
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/ajax'], function($, ajax) {
+define(['core/ajax'], function(ajax) {
     const H5P_IFRAME_SELECTOR = 'iframe.h5p-iframe, iframe.h5p-player';
     const VALID_DENSITY_CLASSES = ['h5p-large', 'h5p-medium', 'h5p-small'];
     const CSS_VAR_REGEX = /^--h5p-theme-[a-z0-9-]+$/i;
@@ -63,7 +63,7 @@ define(['jquery', 'core/ajax'], function($, ajax) {
     return {
         init: function(courseId, cacheKey, isLoggedIn) {
             var loginRequired = (typeof isLoggedIn === 'boolean') ? isLoggedIn : true;
-            $(document).ready(function() {
+            var onReady = function() {
                 var config = null;
                 var storageKey = 'h5pthemer_' + courseId;
 
@@ -319,10 +319,10 @@ define(['jquery', 'core/ajax'], function($, ajax) {
 
                     if (!config) {
                         if (!fetchingPromise) {
-                            fetchingPromise = ajax.call([{
+                            fetchingPromise = Promise.resolve(ajax.call([{
                                 methodname: 'local_h5pthemer_get_config',
                                 args: {courseid: courseId}
-                            }], true, loginRequired)[0].done(function(response) {
+                            }], true, loginRequired)[0]).then(function(response) {
                                 try {
                                     config = typeof response === 'string' ? JSON.parse(response) : response;
 
@@ -339,15 +339,20 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                                 } catch (e) {
                                     config = {};
                                 }
-                            }).fail(function() {
+                                return config;
+                            }).catch(function() {
                                 config = {};
+                                return config;
                             });
                         }
 
-                        fetchingPromise.done(function() {
+                        fetchingPromise.then(function() {
                             for (var j = 0; j < pendingIframes.length; j++) {
                                 handleIframe(pendingIframes[j]);
                             }
+                            return null;
+                        }).catch(function() {
+                            // Errors are already handled above.
                         });
                         return;
                     }
@@ -402,7 +407,13 @@ define(['jquery', 'core/ajax'], function($, ajax) {
                     }
                 });
                 observer.observe(document.body, {childList: true, subtree: true});
-            });
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', onReady);
+            } else {
+                onReady();
+            }
         }
     };
 });

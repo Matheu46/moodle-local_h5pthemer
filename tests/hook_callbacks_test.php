@@ -21,6 +21,8 @@ use core\hook\output\before_footer_html_generation;
 use moodle_url;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+// phpcs:disable moodle.PHPUnit.TestCaseCovers.Missing
+
 /**
  * Unit tests for hook callbacks of local_h5pthemer.
  *
