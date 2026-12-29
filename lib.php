@@ -23,29 +23,6 @@
  */
 
 /**
- * Extend navigation to inject our JS on every page.
- * Extend navigation to inject our JS on pages where H5P content may be present.
- * This handles injecting the theme into both core_h5p and mod_hvp iframes.
- *
- * @param navigation_node $navigation
- */
-function local_h5pthemer_extend_navigation(navigation_node $navigation) {
-    global $PAGE, $COURSE;
-
-    if (!\local_h5pthemer\util::should_load_themer($PAGE)) {
-        return;
-    }
-
-    $courseid = (!empty($COURSE->id)) ? (int)$COURSE->id : (int)SITEID;
-    $cachekey = \local_h5pthemer\util::get_config_hash_for_course($courseid);
-    $isloggedin = isloggedin();
-
-    // We load the themer AMD module which will look for H5P iframes.
-    // We pass a lightweight cache key to enable sessionStorage.
-    $PAGE->requires->js_call_amd('local_h5pthemer/themer', 'init', [$courseid, $cachekey, $isloggedin]);
-}
-
-/**
  * Extends course navigation to add a settings link for teachers.
  *
  * @param navigation_node $navigation

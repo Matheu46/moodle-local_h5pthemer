@@ -39,7 +39,6 @@ use PHPUnit\Framework\Attributes\CoversFunction;
  * @copyright   2026 Matheus Mathias
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversFunction('local_h5pthemer_extend_navigation')]
 #[CoversFunction('local_h5pthemer_extend_navigation_course')]
 #[CoversFunction('local_h5pthemer_extend_navigation_category_settings')]
 final class lib_test extends advanced_testcase {
@@ -49,53 +48,6 @@ final class lib_test extends advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-    }
-
-    /**
-     * Test extend_navigation function.
-     */
-    public function test_local_h5pthemer_extend_navigation(): void {
-        global $PAGE, $COURSE;
-
-        $course = $this->getDataGenerator()->create_course();
-        $COURSE = $course;
-
-        // Ensure page is set up enough for requires.
-        $PAGE->set_url(new moodle_url('/'));
-
-        $navigation = new navigation_node('Test node');
-
-        // Call the function.
-        local_h5pthemer_extend_navigation($navigation);
-
-        // Since it's hard to directly access the protected properties of page_requirements_manager,
-        // we can generate the footer HTML which includes the AMD calls.
-        $footerhtml = $PAGE->requires->get_end_code();
-
-        // Assert that our AMD module is included.
-        $this->assertStringContainsString('local_h5pthemer/themer', $footerhtml);
-        $this->assertStringContainsString('init', $footerhtml);
-        $this->assertStringContainsString((string)$course->id, $footerhtml);
-    }
-
-    /**
-     * Test extend_navigation does not load themer on admin pages.
-     */
-    public function test_local_h5pthemer_extend_navigation_excluded_on_admin(): void {
-        global $PAGE, $COURSE;
-
-        $course = $this->getDataGenerator()->create_course();
-        $COURSE = $course;
-
-        $PAGE->set_url(new moodle_url('/admin/settings.php'));
-        $PAGE->set_pagelayout('admin');
-
-        $navigation = new navigation_node('Test node');
-
-        local_h5pthemer_extend_navigation($navigation);
-
-        $footerhtml = $PAGE->requires->get_end_code();
-        $this->assertStringNotContainsString('local_h5pthemer/themer', $footerhtml);
     }
 
     /**
